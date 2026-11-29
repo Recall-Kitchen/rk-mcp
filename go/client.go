@@ -126,6 +126,10 @@ func NewClient(config Config) (Client, error) {
 
 var (
 	ErrX402NotConfigured = errors.New("x402 client was not configured")
+
+	// ErrInvalidResponse is returned when a tool result is not the expected
+	// JSON object, such as {}, an error object, or an x402 payment request.
+	ErrInvalidResponse = errors.New("invalid tool response")
 )
 
 type apiKeyRoundTripper struct {
@@ -216,7 +220,7 @@ func (c *client) SearchProductRecallsOpts(ctx context.Context, opts SearchOption
 	args["limit"] = clampLimit(opts.Limit)
 
 	var out SearchResult
-	if err := c.callTool(ctx, "search_product_recalls", args, &out); err != nil {
+	if err := c.callTool(ctx, "search_product_recalls", args, "recalls", &out); err != nil {
 		return nil, err
 	}
 	return &out, nil
@@ -228,8 +232,11 @@ func (c *client) GetProductRecall(ctx context.Context, recallID string) (*Recall
 		return nil, fmt.Errorf("recall_id is required")
 	}
 	var out Recall
-	if err := c.callTool(ctx, "get_product_recall", map[string]any{"recall_id": recallID}, &out); err != nil {
+	if err := c.callTool(ctx, "get_product_recall", map[string]any{"recall_id": recallID}, "id", &out); err != nil {
 		return nil, err
+	}
+	if strings.TrimSpace(out.ID) == "" {
+		return nil, fmt.Errorf("reading get_product_recall response: %w: empty recall id", ErrInvalidResponse)
 	}
 	return &out, nil
 }
@@ -260,13 +267,15 @@ func (c *client) SearchRecallsByIdentifier(ctx context.Context, opts IdentifierO
 	}
 
 	var out SearchResult
-	if err := c.callTool(ctx, "search_recalls_by_identifier", args, &out); err != nil {
+	if err := c.callTool(ctx, "search_recalls_by_identifier", args, "recalls", &out); err != nil {
 		return nil, err
 	}
 	return &out, nil
 }
 
-func (c *client) callTool(ctx context.Context, name string, args map[string]any, dest any) error {
+// callTool calls name and decodes its first text result into dest. The result
+// must be a JSON object containing requiredKey.
+func (c *client) callTool(ctx context.Context, name string, args map[string]any, requiredKey string, dest any) error {
 	callCtx, callCancel := context.WithTimeout(ctx, cmp.Or(c.config.Timeout, 10*time.Second))
 	defer callCancel()
 
@@ -283,8 +292,8 @@ func (c *client) callTool(ctx context.Context, name string, args map[string]any,
 			return fmt.Errorf("x402+MCP %s: %s", name, strings.Join(bits, " "))
 		}
 		for _, content := range result.Content {
-			if err := json.NewDecoder(strings.NewReader(content.Text)).Decode(dest); err != nil {
-				return fmt.Errorf("reading x402+MCP %s response json: %w", name, err)
+			if err := decodeToolResult(content.Text, requiredKey, dest); err != nil {
+				return fmt.Errorf("reading x402+MCP %s response: %w", name, err)
 			}
 			return nil
 		}
@@ -309,11 +318,38 @@ func (c *client) callTool(ctx context.Context, name string, args map[string]any,
 	}
 	for _, content := range result.Content {
 		if textContent, ok := content.(*mcpsdk.TextContent); ok {
-			if err := json.NewDecoder(strings.NewReader(textContent.Text)).Decode(dest); err != nil {
-				return fmt.Errorf("reading %s response json: %w", name, err)
+			if err := decodeToolResult(textContent.Text, requiredKey, dest); err != nil {
+				return fmt.Errorf("reading %s response: %w", name, err)
 			}
 			return nil
 		}
 	}
 	return fmt.Errorf("no response from MCP %s", name)
+}
+
+// decodeToolResult rejects bodies that are not a JSON object with requiredKey,
+// as well as error and x402 payment-required objects, before decoding into dest.
+func decodeToolResult(text, requiredKey string, dest any) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(text), &fields); err != nil {
+		return fmt.Errorf("%w: %w", ErrInvalidResponse, err)
+	}
+	if fields == nil {
+		return fmt.Errorf("%w: not a JSON object", ErrInvalidResponse)
+	}
+	_, hasAccepts := fields["accepts"]
+	_, hasVersion := fields["x402Version"]
+	if hasAccepts || hasVersion {
+		return fmt.Errorf("%w: x402 payment required", ErrInvalidResponse)
+	}
+	if raw, ok := fields["error"]; ok && string(raw) != "null" {
+		return fmt.Errorf("%w: error: %s", ErrInvalidResponse, raw)
+	}
+	if _, ok := fields[requiredKey]; !ok {
+		return fmt.Errorf("%w: missing %q", ErrInvalidResponse, requiredKey)
+	}
+	if err := json.Unmarshal([]byte(text), dest); err != nil {
+		return fmt.Errorf("%w: %w", ErrInvalidResponse, err)
+	}
+	return nil
 }
