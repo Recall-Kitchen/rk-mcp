@@ -26,7 +26,7 @@ Tool reference: [recallkitchen.com/docs/#mcp](https://recallkitchen.com/docs/#mc
 Two ways to call tools:
 
 1. **API key (recommended)** — free, higher limits. Create a key in the app under [Integrations](https://app.recallkitchen.com/#/integrations). Send `X-API-Key: rk_...` (required for Grok) or `Authorization: Bearer rk_...` (Claude Code, Cursor).
-2. **x402** — anonymous USDC on Base (~$0.025 / call). Set `X402_EVM_PRIVATE_KEY`. Watch, inventory, and notification tools still need an API key.
+2. **x402** — anonymous USDC on Base (~$0.025 / call). Set `X402_EVM_PRIVATE_KEY`. Watch, inventory, and notification tools still need an API key. The Go client refuses to sign more than 0.05 USDC per call unless you raise `MaxPaymentPerCall` / `X402_MAX_PAYMENT_PER_CALL`.
 
 Grok's HTTP MCP client treats `Authorization: Bearer` as OAuth. Use `X-API-Key` for Grok.
 
@@ -82,6 +82,15 @@ hits, err := cc.SearchRecallsByIdentifier(ctx, rkmcp.IdentifierOptions{UPC: "012
 ```
 
 `APIKey` is also read from `RK_API_KEY` or `RECALL_KITCHEN_API_KEY`. The client sends `X-API-Key`. Anonymous clients can set `EVMPrivateKey` / `X402_EVM_PRIVATE_KEY` instead.
+
+With x402, the client only pays in USDC on Base and signs at most `MaxPaymentPerCall` per tool call (a decimal USDC amount, default `"0.05"`; also read from `X402_MAX_PAYMENT_PER_CALL`). A larger request fails with `rkmcp.ErrPaymentExceedsMax` and nothing is signed. Another asset or network fails with `rkmcp.ErrPaymentUnsupported`.
+
+```go
+cc, err := rkmcp.NewClient(rkmcp.Config{
+    EVMPrivateKey:     os.Getenv("X402_EVM_PRIVATE_KEY"),
+    MaxPaymentPerCall: "0.05", // USDC
+})
+```
 
 Module: `github.com/Recall-Kitchen/rk-mcp/go`.
 

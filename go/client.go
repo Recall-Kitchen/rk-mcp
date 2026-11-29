@@ -35,7 +35,15 @@ type Config struct {
 	// accepted as Authorization: Bearer). When set, search tools skip x402.
 	APIKey string
 
+	// EVMPrivateKey pays for tool calls with x402 (USDC on Base) when APIKey
+	// is unset. Also read from X402_EVM_PRIVATE_KEY.
 	EVMPrivateKey string
+
+	// MaxPaymentPerCall is the most USDC the client will sign for one tool
+	// call, as a decimal string such as "0.05". Larger requests fail with
+	// ErrPaymentExceedsMax and nothing is signed. Also read from
+	// X402_MAX_PAYMENT_PER_CALL. Defaults to DefaultMaxPaymentPerCall.
+	MaxPaymentPerCall string
 }
 
 var (
@@ -91,11 +99,20 @@ func NewClient(config Config) (Client, error) {
 	if paymentClient == nil {
 		return out, ErrX402NotConfigured
 	}
+	maxPayment, err := parseMaxPayment(config)
+	if err != nil {
+		session.Close()
+		return nil, err
+	}
 
 	out.x402Session = x402mcp.NewX402MCPClient(session, paymentClient, x402mcp.Options{
 		AutoPayment: x402mcp.BoolPtr(true),
 		OnPaymentRequested: func(context x402mcp.PaymentRequiredContext) (bool, error) {
+			// x402mcp signs Accepts[0], so that is the option to check.
 			price := context.PaymentRequired.Accepts[0]
+			if err := checkPayment(context.ToolName, price, maxPayment); err != nil {
+				return false, err
+			}
 			fmt.Printf("\nPayment required for tool: %s\n", context.ToolName)
 			fmt.Printf("   Amount: %s (%s)\n", price.Amount, price.Asset)
 			fmt.Printf("   Network: %s\n", price.Network)
