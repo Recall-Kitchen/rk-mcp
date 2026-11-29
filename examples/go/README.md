@@ -8,6 +8,7 @@ Set a free API key (preferred) or an x402 private key:
 export RK_API_KEY=rk_...
 # or
 export X402_EVM_PRIVATE_KEY=0x...
+export X402_MAX_PAYMENT_PER_CALL=0.05   # optional; max USDC signed per call (default 0.05)
 ```
 
 Create a key at [app.recallkitchen.com/#/integrations](https://app.recallkitchen.com/#/integrations).
