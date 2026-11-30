@@ -66,6 +66,28 @@ func checkPayment(tool string, req x402types.PaymentRequirements, maxAtomic *big
 	return nil
 }
 
+// firstPayableOption returns the first payment option that is USDC on Base
+// and within maxAtomic. The x402 MCP helper would otherwise sign Accepts[0]
+// even when a later option is the one the client can pay. If none qualify,
+// it returns a clear error and nothing should be signed.
+func firstPayableOption(tool string, accepts []x402types.PaymentRequirements, maxAtomic *big.Int) (x402types.PaymentRequirements, error) {
+	if len(accepts) == 0 {
+		return x402types.PaymentRequirements{}, fmt.Errorf("%w: %s lists no payment options", ErrPaymentUnsupported, tool)
+	}
+	var errs []error
+	for _, opt := range accepts {
+		if err := checkPayment(tool, opt, maxAtomic); err != nil {
+			errs = append(errs, err)
+			continue
+		}
+		return opt, nil
+	}
+	if len(accepts) == 1 {
+		return x402types.PaymentRequirements{}, errs[0]
+	}
+	return x402types.PaymentRequirements{}, fmt.Errorf("none of %d payment options for %s are payable within the cap on a supported network: %w", len(accepts), tool, errors.Join(errs...))
+}
+
 func formatUSDC(atomic *big.Int) string {
 	s := new(big.Rat).SetFrac(atomic, new(big.Int).Exp(big.NewInt(10), big.NewInt(usdcDecimals), nil)).FloatString(usdcDecimals)
 	s = strings.TrimRight(s, "0")
