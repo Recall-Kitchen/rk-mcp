@@ -105,20 +105,27 @@ func NewClient(config Config) (Client, error) {
 		return nil, err
 	}
 
+	// The x402 MCP helper always signs Accepts[0]. OnPaymentRequired lets us
+	// create a payload for the first option we can actually pay instead.
 	out.x402Session = x402mcp.NewX402MCPClient(session, paymentClient, x402mcp.Options{
 		AutoPayment: x402mcp.BoolPtr(true),
-		OnPaymentRequested: func(context x402mcp.PaymentRequiredContext) (bool, error) {
-			// x402mcp signs Accepts[0], so that is the option to check.
-			price := context.PaymentRequired.Accepts[0]
-			if err := checkPayment(context.ToolName, price, maxPayment); err != nil {
-				return false, err
-			}
-			fmt.Printf("\nPayment required for tool: %s\n", context.ToolName)
-			fmt.Printf("   Amount: %s (%s)\n", price.Amount, price.Asset)
-			fmt.Printf("   Network: %s\n", price.Network)
-			fmt.Printf("   Approving payment...\n")
-			return true, nil
-		},
+	})
+	out.x402Session.OnPaymentRequired(func(prCtx x402mcp.PaymentRequiredContext) (*x402mcp.PaymentRequiredHookResult, error) {
+		price, err := firstPayableOption(prCtx.ToolName, prCtx.PaymentRequired.Accepts, maxPayment)
+		if err != nil {
+			return nil, err
+		}
+		fmt.Printf("\nPayment required for tool: %s\n", prCtx.ToolName)
+		fmt.Printf("   Amount: %s (%s)\n", price.Amount, price.Asset)
+		fmt.Printf("   Network: %s\n", price.Network)
+		fmt.Printf("   Approving payment...\n")
+		payCtx, payCancel := context.WithTimeout(context.Background(), cmp.Or(config.Timeout, defaultTimeout))
+		defer payCancel()
+		payload, err := paymentClient.CreatePaymentPayload(payCtx, price, prCtx.PaymentRequired.Resource, prCtx.PaymentRequired.Extensions)
+		if err != nil {
+			return nil, fmt.Errorf("creating x402 payment: %w", err)
+		}
+		return &x402mcp.PaymentRequiredHookResult{Payment: &payload}, nil
 	})
 
 	return out, nil
