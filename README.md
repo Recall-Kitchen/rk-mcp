@@ -54,6 +54,7 @@ export RK_API_KEY=rk_...
 | `search_recalls_by_identifier` | Exact UPC, product name, or vehicle make and model. |
 | `search_product_recalls_by_upc` | Look up a UPC and match extracted recall UPCs. `found=false` if unknown. |
 | `lookup_product` | Catalog / USDA branded-food info. Does not search recalls. |
+| `lookup_vin` | Decode a 17-character VIN and list matching NHTSA campaigns for that year, make, and model. Confirm the vehicle on nhtsa.gov/recalls. Same 10 lookups/minute per client as `GET /api/vin`. Not a title, salvage, or window-sticker report. |
 | `search_product_recalls_from_image` | Photo search (beta). Public HTTPS URL, `data:image/...;base64` URI, or MCP image content. No local file paths. |
 | `get_product_recall` | Full description and lot codes as printed in the notice, UPCs, models, locations, contacts, image URLs. |
 
@@ -67,7 +68,7 @@ Search results truncate descriptions and cap extracted products at 5. Call `get_
 
 Watch patterns use the same syntax as the search box: words are AND, `OR` is or, `-term` excludes, `"quoted phrase"` is a phrase.
 
-Prompts: `check_product`, `check_upc`, `scan_image` (photo, beta), `list_vin_campaigns` (lists NHTSA campaigns by model year and make; it does not check a specific vehicle). Resources: `recall://docs/tools`, `recall://docs/sources`.
+Prompts: `check_product`, `check_upc`, `scan_image` (photo, beta), `list_vin_campaigns` (calls `lookup_vin`; lists NHTSA campaigns by model year and make; it does not check a specific vehicle). Resources: `recall://docs/tools`, `recall://docs/sources`.
 
 ## Go client
 
@@ -79,6 +80,7 @@ cc, err := rkmcp.NewClient(rkmcp.Config{
 recalls, err := cc.SearchProductRecalls(ctx, "contamination", 3)
 detail, err := cc.GetProductRecall(ctx, recalls[0].ID)
 hits, err := cc.SearchRecallsByIdentifier(ctx, rkmcp.IdentifierOptions{UPC: "012345678905"})
+vinResult, err := cc.LookupVIN(ctx, "1HGCV1F39KA012345")
 ```
 
 `APIKey` is also read from `RK_API_KEY` or `RECALL_KITCHEN_API_KEY`. The client sends `X-API-Key`. Anonymous clients can set `EVMPrivateKey` / `X402_EVM_PRIVATE_KEY` instead.

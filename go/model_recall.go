@@ -75,3 +75,35 @@ type IdentifierOptions struct {
 	Offset      int
 	Limit       int
 }
+
+// VINLookupResult is the lookup_vin tool output. The full VIN is omitted.
+type VINLookupResult struct {
+	Decoder            string      `json:"decoder"`
+	DecoderUnavailable bool        `json:"decoderUnavailable,omitempty"`
+	Vehicle            VINVehicle  `json:"vehicle"`
+	MatchSource        string      `json:"matchSource,omitempty"`
+	Recalls            []VINRecall `json:"recalls"`
+	VehicleHubURL      string      `json:"vehicleHubUrl,omitempty"`
+	OpenRecallCheckURL string      `json:"openRecallCheckUrl"`
+	Note               string      `json:"note"`
+}
+
+type VINVehicle struct {
+	Make         string `json:"make,omitempty"`
+	Model        string `json:"model,omitempty"`
+	ModelYear    int    `json:"modelYear,omitempty"`
+	Manufacturer string `json:"manufacturer,omitempty"`
+	VehicleType  string `json:"vehicleType,omitempty"`
+	BodyClass    string `json:"bodyClass,omitempty"`
+	Trim         string `json:"trim,omitempty"`
+}
+
+type VINRecall struct {
+	Campaign    string `json:"campaign,omitempty"`
+	Title       string `json:"title"`
+	Component   string `json:"component,omitempty"`
+	PublishedOn string `json:"publishedOn,omitempty"`
+	URL         string `json:"url"`
+	RecallID    string `json:"recallId,omitempty"`
+	NHTSAURL    string `json:"nhtsaUrl,omitempty"`
+}
