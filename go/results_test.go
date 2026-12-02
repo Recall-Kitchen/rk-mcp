@@ -20,7 +20,7 @@ func fixedResultServer(t *testing.T, body string) string {
 	handler := func(ctx context.Context, req *mcpsdk.CallToolRequest) (*mcpsdk.CallToolResult, error) {
 		return &mcpsdk.CallToolResult{Content: []mcpsdk.Content{&mcpsdk.TextContent{Text: body}}}, nil
 	}
-	for _, name := range []string{"search_product_recalls", "get_product_recall", "search_recalls_by_identifier"} {
+	for _, name := range []string{"search_product_recalls", "get_product_recall", "search_recalls_by_identifier", "lookup_vin"} {
 		server.AddTool(&mcpsdk.Tool{Name: name, InputSchema: json.RawMessage(`{"type":"object"}`)}, handler)
 	}
 	ts := httptest.NewServer(mcpsdk.NewStreamableHTTPHandler(func(*http.Request) *mcpsdk.Server { return server }, nil))
@@ -64,6 +64,10 @@ func TestCallTool_RejectsBadBodies(t *testing.T) {
 			recall, err := cc.GetProductRecall(ctx, "r1")
 			require.ErrorIs(t, err, ErrInvalidResponse)
 			require.Nil(t, recall)
+
+			vin, err := cc.LookupVIN(ctx, "1HGCV1F39KA012345")
+			require.ErrorIs(t, err, ErrInvalidResponse)
+			require.Nil(t, vin)
 		})
 	}
 }
@@ -88,6 +92,20 @@ func TestCallTool_AcceptsValidBodies(t *testing.T) {
 	recall, err := cc.GetProductRecall(ctx, "r1")
 	require.NoError(t, err)
 	require.Equal(t, "r1", recall.ID)
+
+	cc = fixedResultClient(t, `{"decoder":"vpic","vehicle":{"make":"HONDA","modelYear":2019},"recalls":[],"openRecallCheckUrl":"https://www.nhtsa.gov/recalls","note":"nhtsa.gov/recalls"}`)
+	vin, err := cc.LookupVIN(ctx, "1HGCV1F39KA012345")
+	require.NoError(t, err)
+	require.Equal(t, "vpic", vin.Decoder)
+	require.Equal(t, "HONDA", vin.Vehicle.Make)
+	require.Equal(t, 2019, vin.Vehicle.ModelYear)
+	require.Equal(t, "https://www.nhtsa.gov/recalls", vin.OpenRecallCheckURL)
+}
+
+func TestLookupVIN_RequiresVIN(t *testing.T) {
+	cc := fixedResultClient(t, `{"openRecallCheckUrl":"https://www.nhtsa.gov/recalls"}`)
+	_, err := cc.LookupVIN(context.Background(), "  ")
+	require.EqualError(t, err, "vin is required")
 }
 
 func TestGetProductRecall_RequiresID(t *testing.T) {

@@ -25,6 +25,7 @@ type Client interface {
 	SearchProductRecallsOpts(ctx context.Context, opts SearchOptions) (*SearchResult, error)
 	GetProductRecall(ctx context.Context, recallID string) (*Recall, error)
 	SearchRecallsByIdentifier(ctx context.Context, opts IdentifierOptions) (*SearchResult, error)
+	LookupVIN(ctx context.Context, vin string) (*VINLookupResult, error)
 }
 
 type Config struct {
@@ -275,6 +276,18 @@ func (c *client) SearchRecallsByIdentifier(ctx context.Context, opts IdentifierO
 
 	var out SearchResult
 	if err := c.callTool(ctx, "search_recalls_by_identifier", args, "recalls", &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+func (c *client) LookupVIN(ctx context.Context, vin string) (*VINLookupResult, error) {
+	vin = strings.TrimSpace(vin)
+	if vin == "" {
+		return nil, fmt.Errorf("vin is required")
+	}
+	var out VINLookupResult
+	if err := c.callTool(ctx, "lookup_vin", map[string]any{"vin": vin}, "openRecallCheckUrl", &out); err != nil {
 		return nil, err
 	}
 	return &out, nil
