@@ -14,7 +14,7 @@ Public streamable HTTP: [https://app.recallkitchen.com/mcp](https://app.recallki
 
 - **Free with API key** — mint a key via MCP `signup` or [Integrations](https://app.recallkitchen.com/#/integrations). Send `X-API-Key: rk_...` (required for Grok) or `Authorization: Bearer rk_...` (Claude/Cursor). Env placeholder: `RECALL_KITCHEN_API_KEY`.
 - **Anonymous x402** — USDC on Base at $0.025/call, no signup.
-- **Account tools** (watches, inventory, notifications) need a key.
+- **Account tools** (watches, inventory, notifications, API keys) need a key. `signup` and `give_feedback` need no key.
 - **Rate limits** — about 60 tool calls/hour unverified vs about 600/hour after verified sign-in at [app.recallkitchen.com](https://app.recallkitchen.com).
 
 Local: `http://localhost:8080/mcp`. Server card: `https://app.recallkitchen.com/.well-known/mcp/server-card.json`.
@@ -62,9 +62,39 @@ Search results truncate descriptions and cap extracted products at 5. Call `get_
 
 `location` is ANDed with the query. `CA` matches California / "northern california". `United States` matches U.S. notices, not Canada/Ontario.
 
+**No key**
+
+| Tool | Use |
+|---|---|
+| `signup` | Create an account and its first API key from an email. Requires `accept_terms: true`, which should be set only after the person confirms they are 13 or older and accept the Terms, Privacy Policy, and API Terms. The key is shown once. |
+| `give_feedback` | Send a bug report, missing capability, bad search result, or confusing schema to the Recall Kitchen team. `message` is required. Do not send API keys, photos, or PII. Does not count against search quotas. |
+
 **Account** (API key required)
 
-`list_watch_patterns`, `add_watch_pattern`, `remove_watch_pattern`, `list_inventory`, `add_inventory_product`, `remove_inventory_product`, `check_tracked_products`, `list_recall_notifications`.
+| Tool | Use |
+|---|---|
+| `list_watch_patterns` | List this account's recall watch patterns. |
+| `add_watch_pattern` | Add and store a recall watch pattern. Same syntax as `search_product_recalls`. |
+| `remove_watch_pattern` | Permanently delete a recall watch pattern from this account. Confirm with the user before calling. |
+| `list_inventory` | List this account's tracked inventory products. |
+| `add_inventory_product` | Add and store a product in this account's inventory. Requires a verified account. |
+| `remove_inventory_product` | Permanently delete a product from this account's inventory by id. Confirm with the user before calling. |
+| `check_tracked_products` | Check this account's watch patterns and inventory against current indexed recalls. Does not create notifications. |
+| `list_recall_notifications` | List recall notifications for this account. `unread` defaults to true. |
+| `mark_notification_read` | Mark a recall notification as read (default) or unread, updating its stored state. |
+| `list_api_keys` | List this account's API keys (id, name, prefix, created). Secrets are not shown. |
+| `create_api_key` | Create and store an additional API key for this account. Unverified accounts may have one key; verified accounts may have three. |
+| `revoke_api_key` | Permanently revoke an API key by `key_id` from `list_api_keys`. Confirm with the user before calling. Revoking the current key will fail subsequent calls. |
+
+### Operations and user confirmation
+
+- **Read-only** (`readOnlyHint: true`): `search_product_recalls`, `search_recalls_by_identifier`, `search_product_recalls_by_upc`, `lookup_product`, `lookup_vin`, `get_product_recall`, `search_product_recalls_from_image`, `check_tracked_products`, `list_watch_patterns`, `list_inventory`, `list_api_keys`, and `list_recall_notifications`. Photo (beta) search copies the image to a temporary file for the scan and deletes it afterward; it does not save a scan-history entry or keep the photo.
+- **Writes** to the caller's own account: `signup` (creates an account and its first API key), `create_api_key`, `add_watch_pattern`, `add_inventory_product`, and `mark_notification_read`. `give_feedback` stores a feedback report for the Recall Kitchen team and needs no API key.
+- **Destructive** (`destructiveHint: true`): `remove_watch_pattern`, `remove_inventory_product`, and `revoke_api_key`. These delete or revoke only within the caller's own account. No MCP tool deletes anything outside that account or sends messages to third parties.
+- **User confirmation**: `signup` requires `accept_terms: true`, and the server rejects the call if it is missing or false. It should be set only after the person confirms they are 13 or older and accept the terms. For all other writes and the destructive removals, the server does not enforce confirmation; it relies on the MCP client to confirm with the user, guided by the tool annotations (`readOnlyHint`, `destructiveHint`). x402 payment is opt-in in the client.
+
+See [recallkitchen.com/docs/#mcp-operations](https://recallkitchen.com/docs/#mcp-operations).
+
 
 Watch patterns use the same syntax as the search box: words are AND, `OR` is or, `-term` excludes, `"quoted phrase"` is a phrase.
 
