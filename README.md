@@ -4,6 +4,8 @@
 
 # rk-mcp
 
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-recall-kitchen-rk-mcp-745f3940/badge.svg)](https://www.tensorblock.co/mcp/servers/github-recall-kitchen-rk-mcp-745f3940)
+
 Go client and examples for the [Recall Kitchen](https://recallkitchen.com/?utm_source=mseep&utm_campaign=mcp-directory) MCP server (hosted, Streamable HTTP).
 
 Recall Kitchen searches U.S. CPSC, FDA food, FDA MedWatch, USDA, and NHTSA vehicle recalls.
