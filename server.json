@@ -2,7 +2,7 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "com.recallkitchen/recall-kitchen",
   "title": "Recall Kitchen",
-  "description": "Search U.S. CPSC, FDA food, FDA MedWatch, and USDA product recalls via hosted MCP.",
+  "description": "Search recalls from U.S., Canada, UK, Australia, EU, and Mexico via hosted MCP. API key or x402.",
   "version": "1.0.0",
   "websiteUrl": "https://recallkitchen.com",
   "icons": [

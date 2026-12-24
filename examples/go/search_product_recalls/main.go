@@ -22,7 +22,7 @@ func main() {
 	)
 	flag.StringVar(&serverURL, "address", "https://app.recallkitchen.com/mcp", "MCP server HTTP endpoint")
 	flag.StringVar(&query, "query", "contamination", "search query")
-	flag.StringVar(&source, "source", "", "optional source filter (cpsc, fdafoodsafety, FDAMedWatch, usda, nhtsa)")
+	flag.StringVar(&source, "source", "", "optional source filter (cpsc, fdafoodsafety, FDAMedWatch, usda, nhtsa, canada, openfda, ukfsa, ukopss, aufsanz, auaccc, uscg, eurapex, mxcofepris, fdawarns)")
 	flag.StringVar(&location, "location", "", "optional location filter (e.g. Iowa)")
 	flag.IntVar(&limit, "limit", 3, "max results (1-100)")
 	flag.Parse()

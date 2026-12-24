@@ -6,16 +6,26 @@
 
 Go client and examples for the [Recall Kitchen](https://recallkitchen.com/?utm_source=mseep&utm_campaign=mcp-directory) MCP server (hosted, Streamable HTTP).
 
-Recall Kitchen searches U.S. CPSC, FDA food, FDA MedWatch, USDA, and NHTSA vehicle recalls.
+Recall Kitchen searches recalls and alerts from the U.S. (CPSC, FDA food, FDA MedWatch, USDA/FSIS, NHTSA, openFDA enforcement reports, U.S. Coast Guard boating, FDA drug alerts), Canada (Health Canada / CFIA), the UK (FSA, OPSS), Australia (FSANZ, ACCC), the EU (RAPEX), and Mexico (COFEPRIS).
 
 ## Hosted MCP
 
 Public streamable HTTP: [https://app.recallkitchen.com/mcp](https://app.recallkitchen.com/mcp). Client config: [`.mcp.json`](.mcp.json). Docs: [recallkitchen.com/docs](https://recallkitchen.com/docs/).
 
+- **Free with no key** — a few anonymous search calls per IP (5/hour, 15/day) across `search_product_recalls`, `search_recalls_by_identifier`, `search_product_recalls_by_upc`, `lookup_product`, `lookup_vin`, and `get_product_recall`. Photo (beta) search is not included.
 - **Free with API key** — mint a key via MCP `signup` or [Integrations](https://app.recallkitchen.com/#/integrations). Send `X-API-Key: rk_...` (required for Grok) or `Authorization: Bearer rk_...` (Claude/Cursor). Env placeholder: `RECALL_KITCHEN_API_KEY`.
-- **Anonymous x402** — USDC on Base at $0.025/call, no signup.
+- **Anonymous x402** — after the free per-IP calls, USDC on Base at $0.025 per paid call, no signup. See [x402 pricing](#x402-pricing).
 - **Account tools** (watches, inventory, notifications, API keys) need a key. `signup` and `give_feedback` need no key.
-- **Rate limits** — about 60 tool calls/hour unverified vs about 600/hour after verified sign-in at [app.recallkitchen.com](https://app.recallkitchen.com).
+- **Rate limits** — usage is counted per account (not per key):
+
+  | Tier | How you get it | Hourly | Daily |
+  |---|---|---|---|
+  | Anonymous | no key; counted per IP | 5 search calls | 15 |
+  | Unverified | `signup` MCP tool, or an account whose email is not verified | 10 tool calls | 400 |
+  | Verified | sign in at [app.recallkitchen.com](https://app.recallkitchen.com) with that email | 100 | 3,000 |
+  | Business (paid, $49/month or $490/year) | upgrade in the app | 1,200 | 10,000 |
+
+  MCP `initialize`, `tools/list`, `ping`, resource/prompt reads, `signup`, and `give_feedback` do not count. Rate-limited responses are HTTP 429 with `Retry-After`. `give_feedback` has its own per-IP cap (5/hour, 20/day). `lookup_vin` also allows 10 lookups per minute per client.
 
 Local: `http://localhost:8080/mcp`. Server card: `https://app.recallkitchen.com/.well-known/mcp/server-card.json`.
 
@@ -26,7 +36,7 @@ Tool reference: [recallkitchen.com/docs/#mcp](https://recallkitchen.com/docs/#mc
 Two ways to call tools:
 
 1. **API key (recommended)** — free, higher limits. Create a key in the app under [Integrations](https://app.recallkitchen.com/#/integrations). Send `X-API-Key: rk_...` (required for Grok) or `Authorization: Bearer rk_...` (Claude Code, Cursor).
-2. **x402** — anonymous USDC on Base (~$0.025 / call). Set `X402_EVM_PRIVATE_KEY`. Watch, inventory, and notification tools still need an API key. The Go client refuses to sign more than 0.05 USDC per call unless you raise `MaxPaymentPerCall` / `X402_MAX_PAYMENT_PER_CALL`.
+2. **x402** — anonymous USDC on Base ($0.025 per paid call, after the free per-IP calls). Set `X402_EVM_PRIVATE_KEY`. Watch, inventory, and notification tools still need an API key. The Go client refuses to sign more than 0.05 USDC per call unless you raise `MaxPaymentPerCall` / `X402_MAX_PAYMENT_PER_CALL`.
 
 Grok's HTTP MCP client treats `Authorization: Bearer` as OAuth. Use `X-API-Key` for Grok.
 
@@ -46,21 +56,45 @@ export RK_API_KEY=rk_...
 
 ## Tools
 
-**Public** (API key or x402)
+**Public search** (free per IP, then API key or x402; photo (beta) needs a key or x402)
 
 | Tool | Use |
 |---|---|
-| `search_product_recalls` | Keyword search. Optional `source`, `since`/`until` (`YYYY-MM-DD`), `location`, `offset`, `limit` (1–100, default 3). |
-| `search_recalls_by_identifier` | Exact UPC, product name, or vehicle make and model. |
-| `search_product_recalls_by_upc` | Look up a UPC and match extracted recall UPCs. `found=false` if unknown. |
+| `search_product_recalls` | Keyword search (websearch syntax). Optional `source`, `sources` (OR list), `since`/`until` (`YYYY-MM-DD`), `years` (rolling published window, 1–50, ignored when `since` is set), `location`, `offset`, `limit` (1–100, default 3). |
+| `search_recalls_by_identifier` | Extracted identifiers: `upc`, `lot_code`, `model_number`, `product_name`, `vin` (at least one; multiple are AND-matched on the same product), plus `offset`, `limit`. Do not pass dates as `lot_code`. Prefer `lookup_vin` for a VIN-only question. |
+| `search_product_recalls_by_upc` | Look up a UPC/EAN (`upc`, or `barcode` alias) or a barcode image (`image_url`, or `url` alias) and match extracted recall UPCs. `found=false` if unknown. Optional `offset`, `limit`. |
 | `lookup_product` | Catalog / USDA branded-food info. Does not search recalls. |
 | `lookup_vin` | Decode a 17-character VIN and list matching NHTSA campaigns for that year, make, and model. Confirm the vehicle on nhtsa.gov/recalls. Same 10 lookups/minute per client as `GET /api/vin`. Not a title, salvage, or window-sticker report. |
-| `search_product_recalls_from_image` | Photo search (beta). Public HTTPS URL, `data:image/...;base64` URI, or MCP image content. No local file paths. |
-| `get_product_recall` | Full description and lot codes as printed in the notice, UPCs, models, locations, contacts, image URLs. |
+| `search_product_recalls_from_image` | Photo search (beta). `image_url` (or `url` alias): public HTTPS URL or `data:image/...;base64` URI, or MCP image content. No local file paths. Optional `limit`, `include_category_matches`. Requires an API key or x402; not in the free per-IP quota. |
+| `get_product_recall` | One recall by `recall_id` (or `id` alias). Full description and lot codes as printed in the notice, UPCs, models, locations, contacts, image URLs. |
 
 Search results truncate descriptions and cap extracted products at 5. Call `get_product_recall` for the full notice.
 
-`location` is ANDed with the query. `CA` matches California / "northern california". `United States` matches U.S. notices, not Canada/Ontario.
+`location` is ANDed with the query. US state aliases apply (`CA` / `California`). `United States` does not match Canada/Ontario. `Canada` matches provinces; `CA` is California. `Mexico` matches Mexican states, not New Mexico. `EU` / `Europe` match European countries.
+
+### Sources
+
+`source` (one) or `sources` (OR list) on `search_product_recalls` accepts:
+
+| Value | Source |
+|---|---|
+| `cpsc` | U.S. CPSC consumer product recalls |
+| `fdafoodsafety` | FDA food recalls |
+| `FDAMedWatch` | FDA medical device / MedWatch |
+| `usda` | USDA / FSIS food recalls |
+| `nhtsa` | NHTSA vehicle, tire, child-restraint, and equipment campaigns |
+| `openfda` | FDA Recall Enterprise System enforcement reports (food, drug, device) |
+| `uscg` | U.S. Coast Guard recreational boat and boating equipment campaigns |
+| `fdawarns` | FDA drug alerts |
+| `canada` | Health Canada / CFIA recalls and alerts |
+| `ukfsa` | UK Food Standards Agency food alerts |
+| `ukopss` | UK OPSS product alerts and recalls |
+| `aufsanz` | Food Standards Australia New Zealand food recalls |
+| `auaccc` | ACCC consumer product recalls |
+| `eurapex` | EU RAPEX non-food product alerts |
+| `mxcofepris` | Mexico COFEPRIS health alerts |
+
+Recall details include `sourceCountry` (ISO code) and `sourceCountryName` when the source is known.
 
 **No key**
 
@@ -99,6 +133,17 @@ See [recallkitchen.com/docs/#mcp-operations](https://recallkitchen.com/docs/#mcp
 Watch patterns use the same syntax as the search box: words are AND, `OR` is or, `-term` excludes, `"quoted phrase"` is a phrase.
 
 Prompts: `check_product`, `check_upc`, `scan_image` (photo, beta), `list_vin_campaigns` (calls `lookup_vin`; lists NHTSA campaigns by model year and make; it does not check a specific vehicle). Resources: `recall://docs/tools`, `recall://docs/sources`.
+
+## x402 pricing
+
+Free calls, then **$0.025 USDC** per paid call.
+
+- **Free, no key:** `initialize`, `tools/list`, `ping`, resources, prompts, `signup`, and `give_feedback`. Each IP also gets a few anonymous search calls (5/hour, 15/day) across `search_product_recalls`, `search_recalls_by_identifier`, `search_product_recalls_by_upc`, `lookup_product`, `lookup_vin`, and `get_product_recall`.
+- **Paid:** $0.025 USDC per call for those search tools after the IP quota, and for `search_product_recalls_from_image` (photo (beta)) without a key. Requests with an API key are not charged. Account tools do not work with x402.
+- **Payment details:** x402 version 2, scheme `exact`, USDC on Base mainnet (`eip155:8453`). Discovery: [`/.well-known/x402`](https://app.recallkitchen.com/.well-known/x402).
+- **Flow:** an empty `POST /mcp` returns HTTP 402 with a base64 `PAYMENT-REQUIRED` header (`amount` `25000` = $0.025 USDC). A paid `tools/call` without payment returns `isError: true` with the x402 payment-required object in the content and `structuredContent`. Retry the `tools/call` with the signed payload in `params._meta["x402/payment"]`. For MCP tool calls, the `PAYMENT-SIGNATURE` header does not carry the payment for a tool call; it is the HTTP payment header for the empty `POST /mcp` probe. The settlement receipt is returned in `_meta["x402/payment-response"]`.
+
+The Go client handles this flow when `X402_EVM_PRIVATE_KEY` is set (see [Go client](#go-client)).
 
 ## Go client
 
@@ -147,4 +192,4 @@ See [examples/go](examples/go/).
 
 ## Support
 
-[support@recallkitchen.com](mailto:support@recallkitchen.com)
+[support`recallkitchen.com](mailto:support`recallkitchen.com)
