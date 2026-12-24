@@ -192,4 +192,4 @@ See [examples/go](examples/go/).
 
 ## Support
 
-[support`recallkitchen.com](mailto:support`recallkitchen.com)
+[support@recallkitchen.com](mailto:support@recallkitchen.com)
