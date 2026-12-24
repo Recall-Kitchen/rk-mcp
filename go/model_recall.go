@@ -7,6 +7,7 @@ import (
 // SearchResult is the JSON object returned by search tools.
 type SearchResult struct {
 	Recalls    []Recall `json:"recalls"`
+	Hint       string   `json:"hint,omitempty"`
 	Offset     int      `json:"offset"`
 	NextOffset *int     `json:"nextOffset,omitempty"`
 }
@@ -17,16 +18,21 @@ type Recalls struct {
 }
 
 type Recall struct {
-	ID     string `json:"id"`
-	Source string `json:"source"`
+	ID                string `json:"id"`
+	RedirectedFrom    string `json:"redirectedFrom,omitempty"`
+	Source            string `json:"source"`
+	SourceCountry     string `json:"sourceCountry,omitempty"`
+	SourceCountryName string `json:"sourceCountryName,omitempty"`
 
 	Title                string `json:"title"`
 	Description          string `json:"description"`
 	DescriptionTruncated bool   `json:"descriptionTruncated,omitempty"`
 	URL                  string `json:"url"`
 
-	PublishedOn time.Time  `json:"publishedOn"`
-	Extracted   *Extracted `json:"extracted,omitempty"`
+	PublishedOn  time.Time  `json:"publishedOn"`
+	Status       string     `json:"status,omitempty"`
+	DisplayTitle string     `json:"displayTitle,omitempty"`
+	Extracted    *Extracted `json:"extracted,omitempty"`
 }
 
 type Extracted struct {
@@ -56,10 +62,16 @@ type ExtractedContact struct {
 
 // SearchOptions are optional filters for search_product_recalls.
 type SearchOptions struct {
-	Query    string
-	Source   string // cpsc, fdafoodsafety, FDAMedWatch, usda, nhtsa
-	Since    string // YYYY-MM-DD
-	Until    string // YYYY-MM-DD
+	Query  string
+	Source string // one of the source values listed on Sources
+	// Sources is an OR list of source filters: cpsc, fdafoodsafety, FDAMedWatch,
+	// usda, nhtsa, canada, openfda, ukfsa, ukopss, aufsanz, auaccc, uscg,
+	// eurapex, mxcofepris, fdawarns.
+	Sources []string
+	Since   string // YYYY-MM-DD
+	Until   string // YYYY-MM-DD
+	// Years is a rolling published window (1-50), ignored when Since is set.
+	Years    int
 	Location string
 	Offset   int
 	Limit    int

@@ -32,7 +32,7 @@ type Config struct {
 	ServerURL string
 	Timeout   time.Duration
 
-	// APIKey is a Recall Kitchen rk_ key. Sent as X-API-Key (Grok-safe; also
+	// APIKey is a Recall Kitchen rk_ key. Sent as X-API-Key (works with Grok; also
 	// accepted as Authorization: Bearer). When set, search tools skip x402.
 	APIKey string
 
@@ -213,11 +213,23 @@ func (c *client) SearchProductRecallsOpts(ctx context.Context, opts SearchOption
 	if s := strings.TrimSpace(opts.Source); s != "" {
 		args["source"] = s
 	}
+	var sources []string
+	for _, s := range opts.Sources {
+		if s = strings.TrimSpace(s); s != "" {
+			sources = append(sources, s)
+		}
+	}
+	if len(sources) > 0 {
+		args["sources"] = sources
+	}
 	if s := strings.TrimSpace(opts.Since); s != "" {
 		args["since"] = s
 	}
 	if s := strings.TrimSpace(opts.Until); s != "" {
 		args["until"] = s
+	}
+	if opts.Years > 0 {
+		args["years"] = opts.Years
 	}
 	if s := strings.TrimSpace(opts.Location); s != "" {
 		args["location"] = s
