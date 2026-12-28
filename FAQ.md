@@ -30,7 +30,7 @@ Yes. Call `lookup_vin` with a 17-character VIN (preferred), or pass `vin` to `se
 
 ## Which sources are covered?
 
-U.S.: `cpsc`, `fdafoodsafety`, `FDAMedWatch`, `usda`, `nhtsa`, `openfda`, `uscg`, `fdawarns`. Canada: `canada`. UK: `ukfsa`, `ukopss`. Australia: `aufsanz`, `auaccc`. EU: `eurapex`. Mexico: `mxcofepris`. Filter `search_product_recalls` with `source` or `sources` (OR list). See the `recall://docs/sources` resource.
+U.S.: `cpsc`, `fdafoodsafety`, `FDAMedWatch`, `usda`, `nhtsa`, `openfda`, `uscg`, `fdawarns`. Canada: `canada`. UK: `ukfsa`, `ukopss`. Australia: `aufsanz`, `auaccc`. EU: `eurapex`. Mexico: `mxcofepris`, `mxprofeco`, `mxsenasica`. Filter `search_product_recalls` with `source` or `sources` (OR list). See the `recall://docs/sources` resource.
 
 ## More help
 
