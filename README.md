@@ -6,7 +6,7 @@
 
 Go client and examples for the [Recall Kitchen](https://recallkitchen.com/?utm_source=mseep&utm_campaign=mcp-directory) MCP server (hosted, Streamable HTTP).
 
-Recall Kitchen searches recalls and alerts from the U.S. (CPSC, FDA food, FDA MedWatch, USDA/FSIS, NHTSA, openFDA enforcement reports, U.S. Coast Guard boating, FDA drug alerts), Canada (Health Canada / CFIA), the UK (FSA, OPSS), Australia (FSANZ, ACCC), the EU (RAPEX), and Mexico (COFEPRIS).
+Recall Kitchen searches recalls and alerts from the U.S. (CPSC, FDA food, FDA MedWatch, USDA/FSIS, NHTSA, openFDA enforcement reports, U.S. Coast Guard boating, FDA drug alerts), Canada (Health Canada / CFIA), the UK (FSA, OPSS), Australia (FSANZ, ACCC), the EU (RAPEX), and Mexico (COFEPRIS, PROFECO, SENASICA).
 
 ## Hosted MCP
 
@@ -93,6 +93,8 @@ Search results truncate descriptions and cap extracted products at 5. Call `get_
 | `auaccc` | ACCC consumer product recalls |
 | `eurapex` | EU RAPEX non-food product alerts |
 | `mxcofepris` | Mexico COFEPRIS health alerts |
+| `mxprofeco` | Mexico PROFECO consumer product and vehicle recalls |
+| `mxsenasica` | Mexico SENASICA animal-health and agricultural product alerts |
 
 Recall details include `sourceCountry` (ISO code) and `sourceCountryName` when the source is known.
 

@@ -66,7 +66,7 @@ type SearchOptions struct {
 	Source string // one of the source values listed on Sources
 	// Sources is an OR list of source filters: cpsc, fdafoodsafety, FDAMedWatch,
 	// usda, nhtsa, canada, openfda, ukfsa, ukopss, aufsanz, auaccc, uscg,
-	// eurapex, mxcofepris, fdawarns.
+	// eurapex, mxcofepris, mxprofeco, mxsenasica, fdawarns.
 	Sources []string
 	Since   string // YYYY-MM-DD
 	Until   string // YYYY-MM-DD
